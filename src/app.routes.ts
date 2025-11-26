@@ -31,13 +31,25 @@ const authGuard: CanActivateFn = (route, state) => {
 
 const adminGuard: CanActivateFn = (route, state) => {
     const authService = inject(AuthService);
-    // FIX: Explicitly type the injected Router to resolve type inference issue.
     const router: Router = inject(Router);
     const user = authService.currentUser();
-    if(user && 'role' in user && user.role === 'admin') {
-        return true;
+
+    if (user && 'role' in user) {
+        if (user.role === 'admin') {
+            return true;
+        }
+        if (user.role === 'employee' || user.role === 'contractual employee') {
+            return router.parseUrl('/employee');
+        }
+        if (user.role === 'canteen manager') {
+            return router.parseUrl('/canteen-manager');
+        }
     }
-    // if not admin, redirect to login
+    
+    if (user && 'businessName' in user) {
+        return router.parseUrl('/contractor');
+    }
+
     return router.parseUrl('/login'); 
 };
 
@@ -52,13 +64,76 @@ const superAdminGuard: CanActivateFn = (route, state) => {
     return router.parseUrl('/admin'); 
 };
 
+const canteenManagerGuard: CanActivateFn = (route, state) => {
+    const authService = inject(AuthService);
+    const router: Router = inject(Router);
+    const user = authService.currentUser();
+
+    if (user && 'role' in user) {
+        if (user.role === 'canteen manager') {
+            return true;
+        }
+        if (user.role === 'admin') {
+            return router.parseUrl('/admin');
+        }
+        if (user.role === 'employee' || user.role === 'contractual employee') {
+            return router.parseUrl('/employee');
+        }
+    }
+    
+    if (user && 'businessName' in user) {
+        return router.parseUrl('/contractor');
+    }
+
+    return router.parseUrl('/login'); 
+};
+
+const employeeGuard: CanActivateFn = (route, state) => {
+  const authService = inject(AuthService);
+  const router: Router = inject(Router);
+  const user = authService.currentUser();
+
+  if (user && 'role' in user && (user.role === 'employee' || user.role === 'contractual employee')) {
+    return true;
+  }
+  
+  if (user && 'role' in user) {
+    if (user.role === 'admin') {
+      return router.parseUrl('/admin');
+    }
+    if (user.role === 'canteen manager') {
+      return router.parseUrl('/canteen-manager');
+    }
+  }
+
+  if (user && 'businessName' in user) {
+      return router.parseUrl('/contractor');
+  }
+
+  return router.parseUrl('/login');
+};
+
 const contractorGuard: CanActivateFn = (route, state) => {
   const authService = inject(AuthService);
   const router: Router = inject(Router);
   const user = authService.currentUser();
-  if (user && 'businessName' in user) { // Property unique to contractors
+
+  if (user && 'businessName' in user) {
     return true;
   }
+  
+  if (user && 'role' in user) {
+    if (user.role === 'admin') {
+      return router.parseUrl('/admin');
+    }
+    if (user.role === 'canteen manager') {
+      return router.parseUrl('/canteen-manager');
+    }
+    if (user.role === 'employee' || user.role === 'contractual employee') {
+      return router.parseUrl('/employee');
+    }
+  }
+  
   return router.parseUrl('/login');
 };
 
@@ -73,11 +148,11 @@ export const routes: Routes = [
   { path: 'admin/history/employee/:id', component: EmployeeHistoryComponent, canActivate: [authGuard, adminGuard] },
   { path: 'admin/settings', component: SettingsComponent, canActivate: [authGuard, superAdminGuard] },
   { path: 'add-employee', component: AddEmployeeComponent, canActivate: [authGuard, adminGuard] },
-  { path: 'employee', component: EmployeeDashboardComponent, canActivate: [authGuard] },
+  { path: 'employee', component: EmployeeDashboardComponent, canActivate: [authGuard, employeeGuard] },
   { path: 'contractual-employee', redirectTo: '/employee', pathMatch: 'full'},
-  { path: 'canteen-manager', component: CanteenManagerDashboardComponent, canActivate: [authGuard] },
-  { path: 'canteen-manager/redeem', component: RedeemCouponComponent, canActivate: [authGuard] },
-  { path: 'canteen-manager/menu', component: MenuManagementComponent, canActivate: [authGuard] },
+  { path: 'canteen-manager', component: CanteenManagerDashboardComponent, canActivate: [authGuard, canteenManagerGuard] },
+  { path: 'canteen-manager/redeem', component: RedeemCouponComponent, canActivate: [authGuard, canteenManagerGuard] },
+  { path: 'canteen-manager/menu', component: MenuManagementComponent, canActivate: [authGuard, canteenManagerGuard] },
   { path: 'contractor', component: ContractorDashboardComponent, canActivate: [authGuard, contractorGuard] },
   { path: 'change-password', component: ChangePasswordComponent, canActivate: [authGuard] },
   { path: '', redirectTo: '/login', pathMatch: 'full' },
